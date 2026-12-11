@@ -2289,6 +2289,8 @@
   body.reduce-motion .particle{display:none !important;}
   @media (prefers-contrast: more){ :root{--muted:#333;} .price-was{color:#333 !important;} }
   @media (forced-colors: active){ .cherry-note,.cherry-blurb,.sale-sticker,.calc-suggest{border:2px solid CanvasText;} }
+  /* phone number is hidden whenever the shop is closed (owner still sees it in edit mode) */
+  body:not(.edit-mode) .phone.phone-hidden{display:none !important;}
   /* Wednesday cheesebread sale */
   .sale-price-wrap{display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px;}
   .sale-price-wrap .price-was{
@@ -4215,10 +4217,10 @@
             "name": "Cherry Chicken",
             "desc": "Garlic Chicken, Onions, Cherries, Bleu Cheese & House made Ranch",
             "prices": [
-                17.49,
-                22.99,
-                27.79,
-                32.49
+                16.49,
+                20.99,
+                23.79,
+                28.49
             ]
         },
         {
@@ -4380,7 +4382,7 @@
             "desc": "Onions, cherries, bleu cheese, walnuts. Comes with raspberry vinaigrette on the side.",
             "prices": [
                 10.99,
-                13.79
+                12.79
             ]
         },
         {
@@ -6908,17 +6910,17 @@
   (function bakeCherryChicken(){
     // one-time: saved menus still hold the old Cherry Chicken base prices; move them to the new all-in prices
     let done = false;
-    try{ done = localStorage.getItem('papaCherryBaked4') === '1'; }catch(e){}
+    try{ done = localStorage.getItem('papaCherryBaked5') === '1'; }catch(e){}
     if(done || !Array.isArray(menu.combination)) return;
     const it = menu.combination.find(x => x && /^cherry chicken$/i.test((x.name||'').trim()));
-    const oldP = [15.49,18.99,21.79,24.49], midP = [16.49,20.99,24.79,28.49], newP = [17.49,22.99,27.79,32.49];
+    const oldP = [15.49,18.99,21.79,24.49], midP = [16.49,20.99,24.79,28.49], prevP = [17.49,22.99,27.79,32.49], newP = [16.49,20.99,23.79,28.49];
     const same = (a,b)=>Array.isArray(a) && b.every((v,i)=>Math.abs((a[i]||0)-v) < 0.005);
-    if(it && (same(it.prices, oldP) || same(it.prices, midP))){
+    if(it && (same(it.prices, oldP) || same(it.prices, midP) || same(it.prices, prevP))){
       it.prices = newP.slice(); saveJSON(LS_MENU, menu);
     }
     const wal = Array.isArray(menu.salads) && menu.salads.find(x => x && /^cherry walnut$/i.test((x.name||'').trim()));
-    if(wal && (same(wal.prices, [9.79,10.79]) || same(wal.prices, [11.79,16.99]))){ wal.prices = [10.99,13.79]; saveJSON(LS_MENU, menu); }
-    try{ localStorage.setItem('papaCherryBaked4', '1'); }catch(e){}
+    if(wal && (same(wal.prices, [9.79,10.79]) || same(wal.prices, [11.79,16.99]) || same(wal.prices, [10.99,13.79]))){ wal.prices = [10.99,12.79]; saveJSON(LS_MENU, menu); }
+    try{ localStorage.setItem('papaCherryBaked5', '1'); }catch(e){}
   })();
   (function addPapaCurdsPhoto(){
     // one-time: add the Papa Curds photo to menus saved before it existed (owner can remove it afterwards)
@@ -7043,7 +7045,8 @@
     {id:'christmasEve', label:'Christmas Eve'},
     {id:'christmasDay', label:'Christmas Day'},
     {id:'newYearsEve', label:"New Year's Eve"},
-    {id:'newYearsDay', label:"New Year's Day"}
+    {id:'newYearsDay', label:"New Year's Day"},
+    {id:'special20261212', label:'Special Closure', statusText:'Sorry, we are closed today!', oneOff:[2026,11,12]}
   ];
 
   function nthWeekdayOfMonth(year, month, weekday, n){
@@ -7081,6 +7084,8 @@
     return new Date(year, month - 1, day);
   }
   function getHolidayClosureDate(id, year){
+    const oneOff = HOLIDAY_CLOSURES.find(h => h.id === id && h.oneOff);
+    if(oneOff) return year === oneOff.oneOff[0] ? new Date(oneOff.oneOff[0], oneOff.oneOff[1], oneOff.oneOff[2]) : null;
     switch(id){
       case 'easter': return easterSunday(year);
       case 'mothersDay': return nthWeekdayOfMonth(year, 4, 0, 2);          // 2nd Sunday of May
@@ -7226,8 +7231,10 @@
       note.classList.toggle('active', upcoming.length > 0);
     }
     if(!el) return;
+    const phoneLink = document.getElementById('phoneNumber');
     if(closure){
-      el.textContent = 'Closed for ' + closure.label + '!';
+      if(phoneLink) phoneLink.classList.add('phone-hidden');
+      el.textContent = closure.statusText || ('Closed for ' + closure.label + '!');
       el.classList.remove('is-open');
       el.classList.add('is-closed');
       return;
@@ -7237,6 +7244,7 @@
     const openMinutes = OPEN_HOUR * 60;
     const closeMinutes = CLOSE_HOUR * 60;
     const isOpen = minutesNow >= openMinutes && minutesNow < closeMinutes;
+    if(phoneLink) phoneLink.classList.toggle('phone-hidden', !isOpen);
     el.textContent = isOpen ? 'Open Now!' : 'Sorry, We Are Closed Currently!';
     el.classList.toggle('is-open', isOpen);
     el.classList.toggle('is-closed', !isOpen);
